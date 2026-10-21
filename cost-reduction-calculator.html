@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <title>Cost Reduction Calculator</title>
+  <link rel="stylesheet" href="calculator-theme.css">
+  <style>
+    .field-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .results {
+      display: grid;
+      grid-template-columns: 1fr;
+      border-top: 1px solid var(--line);
+      background: #fafaf6;
+    }
+    .reduction .result-value, .profit .result-value { color: var(--green); }
+    .result-value.is-negative { color: var(--red); }
+
+    @media (min-width: 561px) {
+      .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .result:nth-child(even) { border-left: 1px solid var(--line); }
+      .result:nth-child(n + 3) { border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="side-nav" aria-label="Calculators">
+      <p class="nav-title">Calculators</p>
+      <a href="risk-reward-calculator.html">Risk / reward</a>
+      <a href="entries-calculator.html">Position sizing</a>
+      <a href="apy-return-calculator.html">APY return</a>
+      <a href="dividend-calculator.html">Dividends</a>
+      <a href="target-return-calculator.html">Target return</a>
+      <a href="cost-reduction-calculator.html" aria-current="page">Cost reduction</a>
+      <a href="basic-calculator.html">Basic calculator</a>
+    </nav>
+
+    <main>
+      <p class="eyebrow">Investment planning</p>
+      <h1>Cost reduction</h1>
+      <p class="lede">See how taking profit on part of a position reduces the effective cost per share of the shares you keep. Fees and taxes are not included.</p>
+
+      <section class="calculator" aria-label="Cost reduction calculator">
+        <div class="controls">
+          <div class="field-grid">
+            <div>
+              <label for="total-shares">Shares currently held</label>
+              <input id="total-shares" name="total-shares" type="text" inputmode="numeric" value="1,000" autocomplete="off">
+            </div>
+            <div>
+              <label for="average-cost">Average cost per share (VND)</label>
+              <input id="average-cost" name="average-cost" type="text" inputmode="decimal" value="20,000" autocomplete="off">
+            </div>
+            <div>
+              <label for="tp-shares">Shares to take profit</label>
+              <input id="tp-shares" name="tp-shares" type="text" inputmode="numeric" value="200" autocomplete="off">
+            </div>
+            <div>
+              <label for="tp-price">Take-profit price per share (VND)</label>
+              <input id="tp-price" name="tp-price" type="text" inputmode="decimal" value="25,000" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <div class="result profit">
+            <span class="result-label">Realized TP profit / (loss)</span>
+            <output class="result-value" id="realized-profit">1,000,000 VND</output>
+            <small class="result-note" id="sold-shares-note">From 200 shares sold</small>
+          </div>
+          <div class="result reduction">
+            <span class="result-label">Cost reduction per remaining share</span>
+            <output class="result-value" id="cost-reduction">1,250 VND</output>
+            <small class="result-note">Realized TP profit divided by shares kept</small>
+          </div>
+          <div class="result">
+            <span class="result-label">Effective cost per remaining share</span>
+            <output class="result-value" id="effective-cost">18,750 VND</output>
+            <small class="result-note">Average cost minus cost reduction</small>
+          </div>
+          <div class="result">
+            <span class="result-label">Shares remaining</span>
+            <output class="result-value" id="remaining-shares">800</output>
+            <small class="result-note" id="remaining-note">After taking profit on 200 shares</small>
+          </div>
+        </div>
+        <p class="status" id="status" data-state="ready">Taking profit on 200 shares reduces the effective cost of the 800 shares kept by 1,250 VND per share.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const totalSharesInput = document.querySelector("#total-shares");
+    const averageCostInput = document.querySelector("#average-cost");
+    const tpSharesInput = document.querySelector("#tp-shares");
+    const tpPriceInput = document.querySelector("#tp-price");
+    const profitOutput = document.querySelector("#realized-profit");
+    const soldSharesNote = document.querySelector("#sold-shares-note");
+    const reductionOutput = document.querySelector("#cost-reduction");
+    const effectiveCostOutput = document.querySelector("#effective-cost");
+    const remainingSharesOutput = document.querySelector("#remaining-shares");
+    const remainingNote = document.querySelector("#remaining-note");
+    const statusOutput = document.querySelector("#status");
+    const moneyFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+    const shareFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+    const groupedNumberPattern = /^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\.\d+)$/;
+
+    function readNumber(input) {
+      const value = input.value.trim();
+      if (!groupedNumberPattern.test(value)) return NaN;
+      return Number(value.replace(/,/g, ""));
+    }
+
+    function showError(message) {
+      statusOutput.textContent = message;
+      statusOutput.dataset.state = "error";
+      profitOutput.textContent = "--";
+      reductionOutput.textContent = "--";
+      effectiveCostOutput.textContent = "--";
+      remainingSharesOutput.textContent = "--";
+      profitOutput.classList.remove("is-negative");
+      reductionOutput.classList.remove("is-negative");
+      soldSharesNote.textContent = "";
+      remainingNote.textContent = "";
+    }
+
+    function update() {
+      const totalShares = readNumber(totalSharesInput);
+      const averageCost = readNumber(averageCostInput);
+      const tpShares = readNumber(tpSharesInput);
+      const tpPrice = readNumber(tpPriceInput);
+
+      if (![totalShares, averageCost, tpShares, tpPrice].every(Number.isFinite)) {
+        showError("Enter valid numbers. Use commas only as thousands separators and a dot for decimals.");
+        return;
+      }
+      if (!Number.isInteger(totalShares) || !Number.isInteger(tpShares)) {
+        showError("Share counts must be whole numbers.");
+        return;
+      }
+      if (totalShares <= 0 || averageCost <= 0 || tpPrice <= 0 || tpShares <= 0) {
+        showError("Share counts and prices must be greater than zero.");
+        return;
+      }
+      if (tpShares >= totalShares) {
+        showError("Take profit on fewer shares than you hold so some shares remain.");
+        return;
+      }
+
+      const remainingShares = totalShares - tpShares;
+      const realizedProfit = (tpPrice - averageCost) * tpShares;
+      const reductionPerShare = realizedProfit / remainingShares;
+      const effectiveCost = averageCost - reductionPerShare;
+
+      profitOutput.textContent = `${moneyFormat.format(realizedProfit)} VND`;
+      reductionOutput.textContent = `${moneyFormat.format(reductionPerShare)} VND`;
+      effectiveCostOutput.textContent = `${moneyFormat.format(effectiveCost)} VND`;
+      remainingSharesOutput.textContent = shareFormat.format(remainingShares);
+      profitOutput.classList.toggle("is-negative", realizedProfit < 0);
+      reductionOutput.classList.toggle("is-negative", reductionPerShare < 0);
+      soldSharesNote.textContent = `From ${shareFormat.format(tpShares)} shares sold`;
+      remainingNote.textContent = `After taking profit on ${shareFormat.format(tpShares)} shares`;
+      statusOutput.textContent = reductionPerShare >= 0
+        ? `Taking profit on ${shareFormat.format(tpShares)} shares reduces the effective cost of the ${shareFormat.format(remainingShares)} shares kept by ${moneyFormat.format(reductionPerShare)} VND per share.`
+        : `The sale realizes a loss, increasing the effective cost of the ${shareFormat.format(remainingShares)} shares kept by ${moneyFormat.format(Math.abs(reductionPerShare))} VND per share.`;
+      statusOutput.dataset.state = reductionPerShare < 0 ? "warning" : "ready";
+    }
+
+    [totalSharesInput, averageCostInput, tpSharesInput, tpPriceInput].forEach(input => {
+      input.addEventListener("input", update);
+    });
+
+    update();
+  </script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Position Sizing Calculator</title>
+<link rel="stylesheet" href="calculator-theme.css">
+<style>
+#calc button, #calc input { font: inherit; }
+#calc input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--kimi-color-border); border-radius: 10px; background: transparent; color: var(--kimi-color-text-primary); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+#calc input:focus { outline: 2px solid var(--kimi-color-text-primary); outline-offset: 1px; }
+#calc .calculator-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+#calc .calculator-header h1 { flex: 1 1 12rem; }
+#calc .lbl { font-size: 12px; color: var(--kimi-color-text-tertiary); margin-bottom: 4px; display: block; }
+#calc .account-in-words { display: block; margin-top: 6px; color: var(--kimi-color-text-secondary); font-size: 13px; line-height: 1.45; }
+#calc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#calc .seg { display: inline-flex; border: 1px solid var(--kimi-color-border); border-radius: 10px; overflow: hidden; }
+#calc .seg button { min-height: 44px; border: none; background: transparent; color: var(--kimi-color-text-secondary); padding: 6px 14px; cursor: pointer; font-size: 14px; }
+#calc .seg button.on { background: var(--kimi-color-text-primary); color: var(--kimi-color-surface); }
+#calc .chip { min-height: 44px; border: 1px solid var(--kimi-color-border); background: transparent; color: var(--kimi-color-text-secondary); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+#calc .chip:hover { color: var(--kimi-color-text-primary); border-color: var(--kimi-color-text-primary); }
+#calc .section-title { min-height: 44px; margin: 0; padding: 10px 12px; border-left: 4px solid #176b4a; border-radius: 0 6px 6px 0; background: #e2f0e8; color: #145638; font-size: 17px; font-weight: 750; line-height: 24px; cursor: pointer; }
+#calc .section-title:focus-visible { outline: 3px solid rgba(23, 107, 74, .35); outline-offset: 2px; }
+#calc .scenario-section { margin: 20px 0 24px; }
+#calc .scenario-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+#calc .scenario-section > .section-title { margin-bottom: 12px; }
+#calc .scenario-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 10px; }
+#calc .scenario-form input { min-width: 0; }
+#calc .scenario-list { display: flex; flex-wrap: wrap; gap: 8px; }
+#calc .scenario-item { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--kimi-color-border); border-radius: 7px; padding: 2px 4px 2px 8px; }
+#calc .scenario-item .chip { border: 0; }
+#calc .remove-scenario { min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: transparent; color: var(--kimi-color-danger); cursor: pointer; font-size: 18px; }
+#calc .remove-scenario:hover { background: color-mix(in srgb, var(--kimi-color-danger) 10%, transparent); }
+#calc .scenario-status { min-height: 20px; margin: 8px 0 0; color: var(--kimi-color-text-secondary); font-size: 13px; }
+#calc .scenario-status[data-state="error"] { color: var(--kimi-color-danger); }
+#calc .comparison { margin-top: 36px; }
+#calc .comparison > .section-title { margin-bottom: 12px; }
+#calc .comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin-top: 10px; }
+#calc .comparison-card { min-width: 0; border: 1px solid var(--kimi-color-border); border-radius: 8px; padding: 12px; background: var(--kimi-color-surface); }
+#calc .comparison-title { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+#calc .direction-tag { flex: 0 0 auto; border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+#calc .direction-tag.long { background: #e2f0e8; color: #145638; }
+#calc .direction-tag.short { background: #f5e8e3; color: #963c32; }
+#calc .comparison-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; margin: 0; }
+#calc .comparison-metrics.primary { padding: 12px; border-radius: 7px; }
+#calc .comparison-metrics.primary.long { background: #f0f7f2; }
+#calc .comparison-metrics.primary.short { background: #fbf0ed; }
+#calc .comparison-metrics.primary dt { color: #48584d; font-size: 11px; font-weight: 650; }
+#calc .comparison-metrics.primary dd { margin-top: 3px; color: #17251f; font-size: 16px; font-weight: 750; }
+#calc .comparison-metrics.primary .targets { display: flex; flex-wrap: wrap; gap: 8px; }
+#calc .comparison-metrics.primary .target-value { display: inline-flex; align-items: baseline; gap: 4px; border-radius: 5px; padding: 3px 6px; }
+#calc .comparison-metrics.primary.long .target-value { background: #e2f0e8; color: #145638; }
+#calc .comparison-metrics.primary.short .target-value { background: #f5e8e3; color: #963c32; }
+#calc .comparison-metrics.primary .target-value span { color: #48584d; font-size: 10px; font-weight: 700; }
+#calc .comparison-metrics.primary.short .target-value span { color: #963c32; }
+#calc .comparison-risk { margin: 10px 0 0; color: #17251f; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#calc .comparison-risk-label { margin-right: 4px; color: #48584d; }
+#calc .comparison-metrics.secondary { margin-top: 12px; }
+#calc .comparison-metrics dt { color: var(--kimi-color-text-tertiary); font-size: 11px; }
+#calc .comparison-metrics dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#calc .rr-compare { margin-top: 12px; }
+#calc .rr-compare-title { margin: 0 0 8px; color: #17251f; font-size: 13px; font-weight: 750; }
+#calc .rr-compare-row + .rr-compare-row { margin-top: 8px; }
+#calc .rr-compare-label { display: flex; justify-content: space-between; gap: 8px; color: var(--kimi-color-text-secondary); font-size: 11px; }
+#calc .rr-compare-track { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--kimi-color-surface-muted); overflow: hidden; }
+#calc .rr-compare-track i { display: block; height: 100%; border-radius: inherit; background: var(--kimi-color-positive); }
+#calc .comparison-empty { grid-column: 1 / -1; margin: 0; color: var(--kimi-color-text-secondary); font-size: 13px; }
+#calc .out { border-top: 1px solid var(--kimi-color-border); margin-top: 16px; padding-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#calc .big { font-size: 28px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+#calc .val { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+#calc .warn { color: var(--kimi-color-danger); font-size: 13px; display: none; margin-top: 8px; }
+#calc .rr { display: flex; align-items: baseline; gap: 6px; }
+#calc .pill { font-size: 12px; border-radius: 6px; padding: 2px 8px; background: color-mix(in srgb, var(--kimi-color-positive) 15%, transparent); color: var(--kimi-color-positive); }
+#calc .bar { height: 6px; border-radius: 3px; background: var(--kimi-color-surface-muted); margin-top: 6px; overflow: hidden; }
+#calc .bar i { display: block; height: 100%; background: var(--kimi-color-danger); transition: width 200ms ease-out; }
+@media (max-width: 560px) {
+  #calc .grid, #calc .out { grid-template-columns: 1fr; }
+  #calc .scenario-form { grid-template-columns: 1fr; }
+  #calc .big { font-size: 24px; }
+}
+</style>
+</head>
+<body class="page-position-sizing">
+<div class="app-shell">
+  <nav class="side-nav" aria-label="Calculators">
+    <p class="nav-title">Calculators</p>
+    <a href="risk-reward-calculator.html">Risk / reward</a>
+    <a href="entries-calculator.html" aria-current="page">Position sizing</a>
+    <a href="apy-return-calculator.html">APY return</a>
+    <a href="dividend-calculator.html">Dividends</a>
+    <a href="target-return-calculator.html">Target return</a>
+    <a href="cost-reduction-calculator.html">Cost reduction</a>
+    <a href="basic-calculator.html">Basic calculator</a>
+  </nav>
+  <main>
+  <div id="calc">
+  <header class="calculator-header">
+    <h1>Risk-position calculator</h1>
+    <div class="seg">
+      <button id="btnShort" class="on">Short</button>
+      <button id="btnLong">Long</button>
+    </div>
+  </header>
+
+  <details class="scenario-section" aria-labelledby="scenario-heading" open>
+    <summary class="section-title" id="scenario-heading">Scenario</summary>
+    <div class="scenario-content">
+      <div class="scenario-heading">
+      <span class="lbl">Saved in this browser</span>
+      </div>
+      <form class="scenario-form" id="scenarioForm">
+        <input id="scenarioName" type="text" maxlength="40" placeholder="Name this scenario" aria-label="Scenario name" required>
+        <button class="chip" type="submit">Save current setup</button>
+      </form>
+      <div class="scenario-list" id="scenarioList" aria-label="Saved scenarios"></div>
+      <p class="scenario-status" id="scenarioStatus" role="status" aria-live="polite"></p>
+    </div>
+
+  <div class="grid">
+    <div>
+      <span class="lbl">Account size (VND)</span>
+      <input id="acct" type="number" value="500000000" min="0" step="1000000" aria-describedby="accountHint">
+      <output class="account-in-words" id="accountHint">In words: five hundred million Vietnamese dong.</output>
+    </div>
+    <div><span class="lbl">Risk per trade (%)</span><input id="riskpct" type="number" value="1" min="0.1" max="10" step="0.1"></div>
+    <div><span class="lbl">Entry price</span><input id="entry" type="number" value="15400" min="0" step="50"></div>
+    <div><span class="lbl">Stop loss</span><input id="stop" type="number" value="16150" min="0" step="50"></div>
+    <div><span class="lbl">Target 1</span><input id="t1" type="number" value="13700" min="0" step="50"></div>
+    <div><span class="lbl">Target 2</span><input id="t2" type="number" value="12800" min="0" step="50"></div>
+  </div>
+
+  <div class="warn" id="warnStop"></div>
+
+  <div class="out">
+    <div>
+      <span class="lbl">Position size (rounded to 100)</span>
+      <div class="big" id="oShares">&ndash;</div>
+    </div>
+    <div>
+      <span class="lbl">Risk amount (VND)</span>
+      <div class="big" id="oRisk">&ndash;</div>
+      <span class="lbl" id="oRiskPct">&ndash;</span>
+      <div class="bar"><i id="riskBar" style="width:0%"></i></div>
+    </div>
+    <div>
+      <span class="lbl">Position value</span>
+      <div class="val" id="oPosVal">&ndash;</div>
+      <span class="lbl" style="margin-top:2px;">Capital deployed: <span id="oPosPct" style="color:var(--kimi-color-text-secondary)">&ndash;</span></span>
+    </div>
+    <div>
+      <span class="lbl">Stop distance</span>
+      <div class="val" id="oStopPct">&ndash;</div>
+      <span class="lbl" style="margin-top:2px;">Per-share risk: <span id="oPerShare" style="color:var(--kimi-color-text-secondary)">&ndash;</span></span>
+    </div>
+    <div>
+      <span class="lbl">Reward:risk &mdash; target 1</span>
+      <div class="rr"><span class="val" id="oRR1">&ndash;</span><span class="pill" id="oRew1"></span></div>
+    </div>
+    <div>
+      <span class="lbl">Reward:risk &mdash; target 2</span>
+      <div class="rr"><span class="val" id="oRR2">&ndash;</span><span class="pill" id="oRew2"></span></div>
+    </div>
+  </div>
+  <div class="warn" id="warnCap"></div>
+  </details>
+
+  <details class="comparison" aria-labelledby="comparison-heading" open>
+    <summary class="section-title" id="comparison-heading">Scenario comparison</summary>
+    <div class="comparison-grid" id="comparisonGrid" aria-live="polite"></div>
+  </details>
+</div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var dir = 'short';
+  var $ = function(id){ return document.getElementById(id); };
+  var num = function(id){ var v = parseFloat($(id).value); return isNaN(v) ? 0 : v; };
+  var fmt = function(n){ return Math.round(n).toLocaleString('en-US'); };
+  function formatCompactAmount(value){
+    var scales = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion'];
+    if (value < 1000) return value.toLocaleString('en-US');
+    var scaleIndex = Math.min(Math.floor(Math.log10(value) / 3), scales.length - 1);
+    var scaled = value / Math.pow(1000, scaleIndex);
+    if (Number(scaled.toFixed(2)) >= 1000 && scaleIndex < scales.length - 1) {
+      scaleIndex += 1;
+      scaled = value / Math.pow(1000, scaleIndex);
+    }
+    return scaled.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + scales[scaleIndex];
+  }
+  function updateAccountHint(){
+    var rawValue = $('acct').value;
+    var amount = Number(rawValue);
+    if (!rawValue || !Number.isFinite(amount) || amount < 0) {
+      $('accountHint').textContent = 'Enter an account amount.';
+      return;
+    }
+    $('accountHint').textContent = formatCompactAmount(Math.round(amount));
+  }
+  var storageKey = 'positionSizingScenarios';
+  var defaultScenarios = [
+    { id: 'pullback-short', name: 'Pullback short', dir: 'short', e: 15400, s: 16150, t1: 13700, t2: 12800 },
+    { id: 'breakdown-short', name: 'Breakdown short', dir: 'short', e: 13500, s: 14400, t1: 12800, t2: 12100 },
+    { id: 'reclaim-long', name: 'Reclaim long', dir: 'long', e: 15650, s: 15180, t1: 16800, t2: 18300 },
+    { id: 'early-long', name: 'Early long', dir: 'long', e: 13600, s: 13250, t1: 14800, t2: 15500 }
+  ];
+  var scenarios = defaultScenarios.slice();
+  var status = $('scenarioStatus');
+
+  function setStatus(message, state){
+    status.textContent = message;
+    status.dataset.state = state || '';
+  }
+
+  function isScenario(value){
+    return value && typeof value.id === 'string' && typeof value.name === 'string' && value.name.trim() &&
+      (value.dir === 'long' || value.dir === 'short') &&
+      Number.isFinite(value.e) && value.e > 0 &&
+      Number.isFinite(value.s) && value.s > 0 &&
+      Number.isFinite(value.t1) && value.t1 >= 0 &&
+      Number.isFinite(value.t2) && value.t2 >= 0;
+  }
+
+  try {
+    var storedScenarios = localStorage.getItem(storageKey);
+    if (storedScenarios !== null) {
+      var parsedScenarios = JSON.parse(storedScenarios);
+      if (!Array.isArray(parsedScenarios) || !parsedScenarios.every(isScenario)) {
+        throw new Error('Saved scenarios have an invalid format.');
+      }
+      var defaultIds = defaultScenarios.map(function(scenario){ return scenario.id; });
+      scenarios = defaultScenarios.concat(parsedScenarios.filter(function(scenario){
+        return defaultIds.indexOf(scenario.id) === -1;
+      }));
+    }
+  } catch (error) {
+    setStatus('Could not load saved scenarios: ' + error.message + ' Default scenarios are shown.', 'error');
+  }
+
+  function saveScenarios(){
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(scenarios));
+      return true;
+    } catch (error) {
+      setStatus('Scenario changes are available until this page closes, but could not be saved: ' + error.message, 'error');
+      return false;
+    }
+  }
+
+  function calculateScenario(scenario){
+    var account = num('acct'), riskPercent = num('riskpct');
+    var direction = scenario.dir === 'long' ? 1 : -1;
+    var perShareRisk = (scenario.e - scenario.s) * direction;
+    if (perShareRisk <= 0) return { valid: false };
+    var shares = Math.max(0, Math.floor(account * riskPercent / 100 / perShareRisk / 100) * 100);
+    function rewardRisk(target){
+      var rewardPerShare = (target - scenario.e) * direction;
+      return target > 0 && rewardPerShare > 0 ? rewardPerShare / perShareRisk : null;
+    }
+    return {
+      valid: true,
+      shares: shares,
+      riskAmount: shares * perShareRisk,
+      positionValue: shares * scenario.e,
+      stopDistance: perShareRisk / scenario.e * 100,
+      rr1: rewardRisk(scenario.t1),
+      rr2: rewardRisk(scenario.t2)
+    };
+  }
+
+  function renderScenarios(){
+    var list = $('scenarioList');
+    list.textContent = '';
+    scenarios.forEach(function(scenario){
+      var item = document.createElement('div');
+      item.className = 'scenario-item';
+      var load = document.createElement('button');
+      load.type = 'button';
+      load.className = 'chip';
+      load.dataset.action = 'load';
+      load.dataset.id = scenario.id;
+      load.textContent = scenario.name;
+      load.setAttribute('aria-label', 'Load ' + scenario.name + ' scenario');
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove-scenario';
+      remove.dataset.action = 'remove';
+      remove.dataset.id = scenario.id;
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Remove ' + scenario.name + ' scenario');
+      item.appendChild(load);
+      item.appendChild(remove);
+      list.appendChild(item);
+    });
+    renderComparison();
+  }
+
+  function renderComparison(){
+    var grid = $('comparisonGrid');
+    var metrics = scenarios.map(function(scenario){
+      return { scenario: scenario, result: calculateScenario(scenario) };
+    });
+    var maxRR = Math.max.apply(null, metrics.reduce(function(values, item){
+      if (item.result.valid) {
+        if (item.result.rr1 !== null) values.push(item.result.rr1);
+        if (item.result.rr2 !== null) values.push(item.result.rr2);
+      }
+      return values;
+    }, [0]));
+    grid.textContent = '';
+    if (!metrics.length) {
+      var empty = document.createElement('p');
+      empty.className = 'comparison-empty';
+      empty.textContent = 'Add or save a scenario to compare setups.';
+      grid.appendChild(empty);
+      return;
+    }
+    metrics.forEach(function(item){
+      var scenario = item.scenario, result = item.result;
+      var card = document.createElement('article');
+      card.className = 'comparison-card';
+      var title = document.createElement('h3');
+      title.className = 'comparison-title';
+      var name = document.createElement('span');
+      name.textContent = scenario.name;
+      var direction = document.createElement('span');
+      direction.className = 'direction-tag ' + scenario.dir;
+      direction.textContent = scenario.dir;
+      title.appendChild(name);
+      title.appendChild(direction);
+      card.appendChild(title);
+
+      function createMetric(labelText, valueText, className){
+        var group = document.createElement('div');
+        var label = document.createElement('dt');
+        label.textContent = labelText;
+        var value = document.createElement('dd');
+        value.textContent = valueText;
+        if (className) value.className = className;
+        group.appendChild(label);
+        group.appendChild(value);
+        return group;
+      }
+
+      var primary = document.createElement('dl');
+      primary.className = 'comparison-metrics primary ' + scenario.dir;
+      primary.appendChild(createMetric('Entry', fmt(scenario.e)));
+      primary.appendChild(createMetric('Stop', fmt(scenario.s)));
+      var targets = createMetric('Targets', '');
+      targets.querySelector('dd').className = 'targets';
+      [['T1', scenario.t1], ['T2', scenario.t2]].forEach(function(target){
+        var targetValue = document.createElement('span');
+        targetValue.className = 'target-value';
+        var targetLabel = document.createElement('span');
+        targetLabel.textContent = target[0];
+        var targetPrice = document.createElement('strong');
+        targetPrice.textContent = fmt(target[1]);
+        targetValue.appendChild(targetLabel);
+        targetValue.appendChild(targetPrice);
+        targets.querySelector('dd').appendChild(targetValue);
+      });
+      primary.appendChild(targets);
+      var primaryRiskReward = createMetric('R:R', '');
+      primaryRiskReward.querySelector('dd').className = 'targets';
+      [['T1', result.rr1], ['T2', result.rr2]].forEach(function(target){
+        var targetValue = document.createElement('span');
+        targetValue.className = 'target-value';
+        var targetLabel = document.createElement('span');
+        targetLabel.textContent = target[0];
+        var targetRatio = document.createElement('strong');
+        targetRatio.textContent = result.valid && target[1] !== null ? target[1].toFixed(2) + ' : 1' : '—';
+        targetValue.appendChild(targetLabel);
+        targetValue.appendChild(targetRatio);
+        primaryRiskReward.querySelector('dd').appendChild(targetValue);
+      });
+      primary.appendChild(primaryRiskReward);
+      card.appendChild(primary);
+
+      var risk = document.createElement('p');
+      risk.className = 'comparison-risk';
+      var riskLabel = document.createElement('span');
+      riskLabel.className = 'comparison-risk-label';
+      riskLabel.textContent = 'Risk:';
+      risk.appendChild(riskLabel);
+      risk.appendChild(document.createTextNode(result.valid
+        ? ' ' + fmt(result.riskAmount) + ' | ' + (num('acct') > 0 ? (result.riskAmount / num('acct') * 100).toFixed(2) + '%' : '—')
+        : ' —'));
+      card.appendChild(risk);
+
+      var secondary = document.createElement('dl');
+      secondary.className = 'comparison-metrics secondary';
+      [
+        ['Position size', result.valid ? fmt(result.shares) + ' sh' : 'Invalid stop'],
+        ['Position value', result.valid ? fmt(result.positionValue) + ' VND' : '—'],
+        ['Stop distance', result.valid ? result.stopDistance.toFixed(2) + '%' : '—']
+      ].forEach(function(metric){
+        secondary.appendChild(createMetric(metric[0], metric[1]));
+      });
+      card.appendChild(secondary);
+
+      var rewardRisk = document.createElement('div');
+      rewardRisk.className = 'rr-compare';
+      var rrTitle = document.createElement('h4');
+      rrTitle.className = 'rr-compare-title';
+      rrTitle.textContent = 'Reward:risk by target';
+      rewardRisk.appendChild(rrTitle);
+      [['Target 1', result.rr1], ['Target 2', result.rr2]].forEach(function(target, index){
+        var row = document.createElement('div');
+        row.className = 'rr-compare-row';
+        var label = document.createElement('div');
+        label.className = 'rr-compare-label';
+        var targetPrice = index === 0 ? scenario.t1 : scenario.t2;
+        label.textContent = target[0] + ' (' + fmt(targetPrice) + ')';
+        var ratio = document.createElement('span');
+        ratio.textContent = target[1] === null || !result.valid ? '—' : target[1].toFixed(2) + ' : 1';
+        label.appendChild(ratio);
+        row.appendChild(label);
+        var track = document.createElement('div');
+        track.className = 'rr-compare-track';
+        track.setAttribute('aria-hidden', 'true');
+        var fill = document.createElement('i');
+        fill.style.width = target[1] === null || !result.valid || maxRR === 0 ? '0%' : (target[1] / maxRR * 100) + '%';
+        track.appendChild(fill);
+        row.appendChild(track);
+        rewardRisk.appendChild(row);
+      });
+      card.appendChild(rewardRisk);
+      grid.appendChild(card);
+    });
+  }
+
+  function recalc(){
+    var acct = num('acct'), rp = num('riskpct');
+    var e = num('entry'), s = num('stop'), t1 = num('t1'), t2 = num('t2');
+    var d = dir === 'long' ? 1 : -1;
+    var perShare = (e - s) * d;
+    var wS = $('warnStop'), wC = $('warnCap');
+    wS.style.display = 'none'; wC.style.display = 'none';
+    wS.textContent = ''; wC.textContent = '';
+
+    if (perShare <= 0) {
+      wS.textContent = 'Stop is on the wrong side for a ' + dir + ' — it must be ' + (dir==='long'?'below':'above') + ' entry.';
+      wS.style.display = 'block';
+      ['oShares','oRisk','oRiskPct','oPosVal','oPosPct','oStopPct','oPerShare','oRR1','oRR2'].forEach(function(id){ $(id).textContent = '–'; });
+      $('oRew1').textContent = ''; $('oRew2').textContent = '';
+      $('riskBar').style.width = '0%';
+      renderComparison();
+      return;
+    }
+
+    var riskAmt = acct * rp / 100;                       // VND willing to lose
+    var shares = Math.max(0, Math.floor(riskAmt / perShare / 100) * 100);  // HOSE lot = 100
+    var actualRisk = shares * perShare;
+    var posVal = shares * e;
+    var posPct = acct > 0 ? posVal / acct * 100 : 0;
+
+    $('oShares').textContent = shares.toLocaleString('en-US') + ' sh';
+    $('oRisk').textContent = fmt(actualRisk);
+    $('oRiskPct').textContent = acct > 0 ? (actualRisk / acct * 100).toFixed(2) + '% of account' : '—';
+    $('riskBar').style.width = Math.min(100, rp * 10) + '%';
+    $('oPosVal').textContent = fmt(posVal) + ' VND';
+    $('oPosPct').textContent = posPct.toFixed(1) + '% of account';
+    $('oStopPct').textContent = (perShare / e * 100).toFixed(2) + '%';
+    $('oPerShare').textContent = fmt(perShare) + ' VND';
+
+    function rr(t, el, rewEl){
+      if (t > 0) {
+        var move = (t - e) * d;
+        if (move > 0) {
+          el.textContent = (move / perShare).toFixed(2) + ' : 1';
+          rewEl.textContent = '+' + fmt(shares * move) + ' VND';
+          return;
+        }
+      }
+      el.textContent = '–'; rewEl.textContent = '';
+    }
+    rr(t1, $('oRR1'), $('oRew1'));
+    rr(t2, $('oRR2'), $('oRew2'));
+
+    if (posPct > 100) {
+      wC.textContent = 'Position exceeds account cash by ' + (posPct - 100).toFixed(0) + '% — requires leverage or a wider stop.';
+      wC.style.display = 'block';
+    }
+    renderComparison();
+  }
+
+  function setDir(d){
+    dir = d;
+    $('btnLong').classList.toggle('on', d === 'long');
+    $('btnShort').classList.toggle('on', d === 'short');
+    recalc();
+  }
+  $('btnLong').onclick = function(){ setDir('long'); };
+  $('btnShort').onclick = function(){ setDir('short'); };
+
+  $('scenarioList').addEventListener('click', function(event){
+    var button = event.target.closest('button[data-action]');
+    if (!button) return;
+    var scenarioIndex = scenarios.findIndex(function(scenario){ return scenario.id === button.dataset.id; });
+    if (scenarioIndex < 0) return;
+    if (button.dataset.action === 'load') {
+      var scenario = scenarios[scenarioIndex];
+      $('entry').value = scenario.e;
+      $('stop').value = scenario.s;
+      $('t1').value = scenario.t1;
+      $('t2').value = scenario.t2;
+      $('scenarioName').value = scenario.name;
+      setDir(scenario.dir);
+    } else if (button.dataset.action === 'remove') {
+      scenarios.splice(scenarioIndex, 1);
+      var saved = saveScenarios();
+      renderScenarios();
+      if (saved) setStatus('Scenario removed.');
+    }
+  });
+
+  $('scenarioForm').addEventListener('submit', function(event){
+    event.preventDefault();
+    var name = $('scenarioName').value.trim();
+    var scenario = {
+      id: 'scenario-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      name: name,
+      dir: dir,
+      e: num('entry'),
+      s: num('stop'),
+      t1: num('t1'),
+      t2: num('t2')
+    };
+    if (!isScenario(scenario) || (scenario.e - scenario.s) * (dir === 'long' ? 1 : -1) <= 0) {
+      setStatus('Enter a name, positive entry and stop prices, and a stop on the correct side before saving.', 'error');
+      return;
+    }
+    scenarios.push(scenario);
+    var saved = saveScenarios();
+    renderScenarios();
+    if (saved) setStatus('Scenario saved.');
+    $('scenarioName').value = '';
+  });
+
+  ['acct','riskpct','entry','stop','t1','t2'].forEach(function(id){ $(id).addEventListener('input', recalc); });
+  $('acct').addEventListener('input', updateAccountHint);
+  renderScenarios();
+  updateAccountHint();
+  recalc();
+})();
+</script>
+</body>
+</html>

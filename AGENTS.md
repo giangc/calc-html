@@ -1,0 +1,3 @@
+# Calculator Pages
+
+Each calculator is a standalone HTML file with its own markup and interaction logic. All pages link to `calculator-theme.css` for the shared palette, responsive shell and navigation, typography, form controls, and result/status presentation. Keep styles in each HTML page limited to calculator-specific layouts and visual states. To add a calculator or feature, follow the closest page's layout and accessibility patterns, validate inputs and error states, and add its sibling-page link to every calculator sidebar.

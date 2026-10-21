@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <title>Target Return Calculator</title>
+  <link rel="stylesheet" href="calculator-theme.css">
+  <style>
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      background: #fafaf6;
+    }
+    .rate-toggle {
+      width: 100%;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--green);
+      text-align: left;
+      text-decoration: underline dotted;
+      text-underline-offset: 5px;
+      cursor: pointer;
+    }
+    .rate-toggle:hover { text-decoration-style: solid; }
+    .rate-toggle:focus-visible { outline: 3px solid rgba(23, 107, 74, .24); outline-offset: 3px; }
+    .rate .result-value { color: var(--green); }
+    .change .result-value { color: var(--ink); }
+    @media (max-width: 560px) {
+      .field-grid, .results { grid-template-columns: 1fr; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="side-nav" aria-label="Calculators">
+      <p class="nav-title">Calculators</p>
+      <a href="risk-reward-calculator.html">Risk / reward</a>
+      <a href="entries-calculator.html">Position sizing</a>
+      <a href="apy-return-calculator.html">APY return</a>
+      <a href="dividend-calculator.html">Dividends</a>
+      <a href="target-return-calculator.html" aria-current="page">Target return</a>
+      <a href="cost-reduction-calculator.html">Cost reduction</a>
+      <a href="basic-calculator.html">Basic calculator</a>
+    </nav>
+
+    <main>
+      <p class="eyebrow">Investment planning</p>
+      <h1>Target return</h1>
+      <p class="lede">Required total return to grow a deposit to your target amount.</p>
+
+      <section class="calculator" aria-label="Target return calculator">
+        <div class="controls">
+          <div class="field-grid">
+            <div>
+              <label for="deposit">Deposit amount</label>
+              <input id="deposit" name="deposit" type="text" inputmode="decimal" value="100,000,000" autocomplete="off">
+            </div>
+            <div>
+              <label for="target" id="source-label">Target amount</label>
+              <input id="target" name="target" type="text" inputmode="decimal" value="150,000,000.000" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <div class="result rate">
+            <span class="result-label" id="result-label">Required total return</span>
+            <button class="result-value rate-toggle" id="return-rate" type="button" aria-label="Enter required total return">50%</button>
+            <small class="result-note" id="result-note">Not annualized</small>
+          </div>
+          <div class="result change">
+            <span class="result-label">Change in value</span>
+            <output class="result-value" id="change">50,000,000 VND</output>
+            <small class="result-note" id="change-percent">50% of deposit</small>
+          </div>
+        </div>
+        <p class="status" id="status" data-state="ready">The target requires a total return of 50%.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const depositInput = document.querySelector("#deposit");
+    const targetInput = document.querySelector("#target");
+    const sourceLabel = document.querySelector("#source-label");
+    const returnOutput = document.querySelector("#return-rate");
+    const resultLabel = document.querySelector("#result-label");
+    const resultNote = document.querySelector("#result-note");
+    const changeOutput = document.querySelector("#change");
+    const changePercentOutput = document.querySelector("#change-percent");
+    const statusOutput = document.querySelector("#status");
+    const numberFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+    const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 4 });
+    const targetInputFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    let returnEntryActive = false;
+
+    function readNumber(input) {
+      const value = input.value.trim().replace(/,/g, "");
+      return value ? Number(value) : NaN;
+    }
+
+    function update() {
+      const deposit = readNumber(depositInput);
+      const sourceValue = readNumber(targetInput);
+      const target = returnEntryActive
+        ? deposit * (1 + sourceValue / 100)
+        : sourceValue;
+
+      if (![deposit, target].every(Number.isFinite)) {
+        statusOutput.textContent = returnEntryActive
+          ? "Enter a valid required total return."
+          : "Enter valid numbers for deposit and target amount.";
+        statusOutput.dataset.state = "error";
+      } else if (deposit <= 0 || target < 0) {
+        statusOutput.textContent = "Deposit must be positive; target amount cannot be negative (return cannot be below -100%).";
+        statusOutput.dataset.state = "error";
+      } else {
+        const change = target - deposit;
+        const requiredReturn = change / deposit;
+        returnOutput.textContent = returnEntryActive
+          ? `${targetInputFormat.format(target)} VND`
+          : percentFormat.format(requiredReturn);
+        changeOutput.textContent = `${numberFormat.format(change)} VND`;
+        changePercentOutput.textContent = `${percentFormat.format(requiredReturn)} of deposit`;
+        statusOutput.textContent = `To reach ${targetInputFormat.format(target)} VND, the required total return is ${percentFormat.format(requiredReturn)}.`;
+        statusOutput.dataset.state = "ready";
+        return;
+      }
+
+      returnOutput.textContent = "--";
+      changeOutput.textContent = "--";
+      changePercentOutput.textContent = "";
+    }
+
+    function toggleMode() {
+      const deposit = readNumber(depositInput);
+      const sourceValue = readNumber(targetInput);
+      if (returnEntryActive) {
+        const target = deposit * (1 + sourceValue / 100);
+        targetInput.value = Number.isFinite(target) && target >= 0
+          ? targetInputFormat.format(target)
+          : "";
+        returnEntryActive = false;
+        sourceLabel.textContent = "Target amount";
+        resultLabel.textContent = "Required total return";
+        resultNote.textContent = "Click to enter required total return";
+        returnOutput.setAttribute("aria-label", "Click to enter required total return");
+      } else {
+        targetInput.value = Number.isFinite(deposit) && deposit > 0 && Number.isFinite(sourceValue)
+          ? ((sourceValue / deposit - 1) * 100).toString()
+          : "";
+        returnEntryActive = true;
+        sourceLabel.textContent = "Required total return (%)";
+        resultLabel.textContent = "Target amount";
+        resultNote.textContent = "Click to enter target amount";
+        returnOutput.setAttribute("aria-label", "Click to enter target amount");
+      }
+      update();
+      targetInput.focus();
+      targetInput.select();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        targetInput.animate([
+          { backgroundColor: "var(--green-pale)", boxShadow: "0 0 0 3px rgba(23, 107, 74, .2)" },
+          { backgroundColor: "#fff", boxShadow: "0 0 0 0 rgba(23, 107, 74, 0)" },
+        ], { duration: 700, easing: "ease-out" });
+      }
+    }
+
+    returnOutput.addEventListener("click", toggleMode);
+
+    [depositInput, targetInput].forEach((input) => {
+      input.addEventListener("input", update);
+      input.addEventListener("change", update);
+    });
+    update();
+  </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <title>Dividend Calculator</title>
+  <link rel="stylesheet" href="calculator-theme.css">
+  <style>
+    .field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      background: #fafaf6;
+    }
+    .gross .result-value { color: var(--ink); }
+    .tax .result-value { color: var(--red); }
+    .net .result-value { color: var(--green); }
+    @media (max-width: 560px) {
+      .field-grid, .results { grid-template-columns: 1fr; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="side-nav" aria-label="Calculators">
+      <p class="nav-title">Calculators</p>
+      <a href="risk-reward-calculator.html">Risk / reward</a>
+      <a href="entries-calculator.html">Position sizing</a>
+      <a href="apy-return-calculator.html">APY return</a>
+      <a href="dividend-calculator.html" aria-current="page">Dividends</a>
+      <a href="target-return-calculator.html">Target return</a>
+      <a href="cost-reduction-calculator.html">Cost reduction</a>
+      <a href="basic-calculator.html">Basic calculator</a>
+    </nav>
+
+    <main>
+      <p class="eyebrow">Income planning</p>
+      <h1>Dividend payout</h1>
+      <p class="lede">Estimate gross dividends, tax withheld, and your net payout.</p>
+
+      <section class="calculator" aria-label="Dividend payout calculator">
+        <div class="controls">
+          <div class="field-grid">
+            <div>
+              <label for="dividend">Dividend per share</label>
+              <input id="dividend" name="dividend" type="text" inputmode="decimal" value="1,000" autocomplete="off">
+            </div>
+            <div>
+              <label for="shares">Total shares</label>
+              <input id="shares" name="shares" type="text" inputmode="numeric" value="1,000" autocomplete="off">
+            </div>
+            <div>
+              <label for="tax-rate">Dividend tax rate (%)</label>
+              <input id="tax-rate" name="tax-rate" type="text" inputmode="decimal" value="5" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <div class="result gross">
+            <span class="result-label">Gross dividend</span>
+            <output class="result-value" id="gross">1,000,000 VND</output>
+            <small class="result-note" id="gross-words">1 triệu đồng</small>
+          </div>
+          <div class="result tax">
+            <span class="result-label">Tax withheld</span>
+            <output class="result-value" id="tax">50,000 VND</output>
+            <small class="result-note" id="tax-words">50 nghìn đồng</small>
+          </div>
+          <div class="result net">
+            <span class="result-label">Net payout</span>
+            <output class="result-value" id="net">950,000 VND</output>
+            <small class="result-note" id="net-words">950 nghìn đồng</small>
+          </div>
+        </div>
+        <p class="status" id="status" data-state="ready">Estimated net payout after 5% tax: 950,000 VND.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const dividendInput = document.querySelector("#dividend");
+    const sharesInput = document.querySelector("#shares");
+    const taxRateInput = document.querySelector("#tax-rate");
+    const grossOutput = document.querySelector("#gross");
+    const taxOutput = document.querySelector("#tax");
+    const netOutput = document.querySelector("#net");
+    const grossWordsOutput = document.querySelector("#gross-words");
+    const taxWordsOutput = document.querySelector("#tax-words");
+    const netWordsOutput = document.querySelector("#net-words");
+    const statusOutput = document.querySelector("#status");
+    const numberFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+
+    function readNumber(input) {
+      const value = input.value.trim().replace(/,/g, "");
+      return value ? Number(value) : NaN;
+    }
+
+    function formatVndWords(amount) {
+      const roundedAmount = Math.round(amount);
+      if (roundedAmount === 0) return "0 đồng";
+      const units = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"];
+      const groups = [];
+      let remaining = roundedAmount;
+      while (remaining > 0) {
+        groups.unshift(remaining % 1000);
+        remaining = Math.floor(remaining / 1000);
+      }
+      return groups.map((group, index) => {
+        const unit = units[groups.length - index - 1] || "";
+        return group ? `${numberFormat.format(group)}${unit}` : "";
+      }).filter(Boolean).join(" ") + " đồng";
+    }
+
+    function update() {
+      const dividend = readNumber(dividendInput);
+      const shares = readNumber(sharesInput);
+      const taxRate = readNumber(taxRateInput);
+
+      if (![dividend, shares, taxRate].every(Number.isFinite)) {
+        statusOutput.textContent = "Enter valid numbers for dividend, shares, and tax rate.";
+        statusOutput.dataset.state = "error";
+      } else if (dividend < 0 || !Number.isSafeInteger(shares) || shares <= 0 || taxRate < 0 || taxRate > 100) {
+        statusOutput.textContent = "Dividend cannot be negative; shares must be a positive whole number; tax must be 0-100%.";
+        statusOutput.dataset.state = "error";
+      } else {
+        const gross = dividend * shares;
+        const tax = Math.round(gross * taxRate / 100);
+        const net = gross - tax;
+        grossOutput.textContent = `${numberFormat.format(gross)} VND`;
+        taxOutput.textContent = `${numberFormat.format(tax)} VND`;
+        netOutput.textContent = `${numberFormat.format(net)} VND`;
+        grossWordsOutput.textContent = formatVndWords(gross);
+        taxWordsOutput.textContent = formatVndWords(tax);
+        netWordsOutput.textContent = formatVndWords(net);
+        statusOutput.textContent = `Estimated net payout after ${taxRate}% tax: ${numberFormat.format(net)} VND.`;
+        statusOutput.dataset.state = "ready";
+        return;
+      }
+
+      [grossOutput, taxOutput, netOutput].forEach((output) => { output.textContent = "--"; });
+      [grossWordsOutput, taxWordsOutput, netWordsOutput].forEach((output) => { output.textContent = ""; });
+    }
+
+    [dividendInput, sharesInput, taxRateInput].forEach((input) => {
+      input.addEventListener("input", update);
+      input.addEventListener("change", update);
+    });
+    update();
+  </script>
+</body>
+</html>

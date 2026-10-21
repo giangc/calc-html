@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <title>Risk / Reward Calculator</title>
+  <link rel="stylesheet" href="calculator-theme.css">
+  <style>
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 22px;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      background: #fafaf6;
+    }
+
+    .stop .result-value { color: var(--red); }
+    .reward .result-value, .target .result-value { color: var(--green); }
+
+    @media (max-width: 560px) {
+      .field-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+      .results { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="side-nav" aria-label="Calculators">
+      <p class="nav-title">Calculators</p>
+      <a href="risk-reward-calculator.html" aria-current="page">Risk / reward</a>
+      <a href="entries-calculator.html">Position sizing</a>
+      <a href="apy-return-calculator.html">APY return</a>
+      <a href="dividend-calculator.html">Dividends</a>
+      <a href="target-return-calculator.html">Target return</a>
+      <a href="cost-reduction-calculator.html">Cost reduction</a>
+      <a href="basic-calculator.html">Basic calculator</a>
+    </nav>
+
+    <main>
+      <p class="eyebrow">Trade planning</p>
+      <h1>Risk / reward</h1>
+      <p class="lede">Set your R:R, entry price, risk per share, and position size.</p>
+
+      <section class="calculator" aria-label="Risk reward calculator">
+      <div class="controls">
+        <label for="side">Trade side</label>
+        <select id="side" name="side">
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </select>
+
+        <div class="field-grid">
+          <div>
+            <label for="ratio">Risk : reward</label>
+            <input id="ratio" name="ratio" type="text" inputmode="text" value="1:3" autocomplete="off">
+          </div>
+          <div>
+            <label for="entry">Entry price</label>
+            <input id="entry" name="entry" type="text" inputmode="decimal" value="6,950" autocomplete="off">
+          </div>
+          <div>
+            <label for="risk-per-share">Risk / share</label>
+            <input id="risk-per-share" name="risk-per-share" type="text" inputmode="text" value="450" autocomplete="off">
+            <small class="field-note">Enter an amount (e.g. 450 VND) or a percent of entry (e.g. 2%).</small>
+          </div>
+          <div>
+            <label for="shares">Shares</label>
+            <input id="shares" name="shares" type="text" inputmode="numeric" value="1,000" autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <div class="results" aria-live="polite" aria-atomic="true">
+        <div class="result stop">
+          <span class="result-label">Stop price</span>
+          <output class="result-value" id="stop">6,500</output>
+        </div>
+        <div class="result target">
+          <span class="result-label">Target price</span>
+          <output class="result-value" id="target">8,300</output>
+        </div>
+        <div class="result reward">
+          <span class="result-label">Potential reward</span>
+          <output class="result-value" id="potential-reward">1,350,000</output>
+          <small class="result-note" id="reward-per-share">1,350 VND / share</small>
+        </div>
+      </div>
+      <p class="status" id="status" data-state="ready">At 1,000 shares, maximum planned risk is 450,000 VND.</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const sideInput = document.querySelector("#side");
+    const ratioInput = document.querySelector("#ratio");
+    const entryInput = document.querySelector("#entry");
+    const riskPerShareInput = document.querySelector("#risk-per-share");
+    const sharesInput = document.querySelector("#shares");
+    const stopOutput = document.querySelector("#stop");
+    const targetOutput = document.querySelector("#target");
+    const potentialRewardOutput = document.querySelector("#potential-reward");
+    const rewardPerShareOutput = document.querySelector("#reward-per-share");
+    const statusOutput = document.querySelector("#status");
+    const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
+    const vndFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+
+    function readPrice(input) {
+      const value = input.value.trim().replace(/,/g, "");
+      if (!value) return NaN;
+      return Number(value);
+    }
+
+    function readRiskPerShare(input, entry) {
+      const value = input.value.trim();
+      if (value.endsWith("%")) {
+        const percentage = Number(value.slice(0, -1).trim().replace(/,/g, ""));
+        return entry * percentage / 100;
+      }
+      return readPrice(input);
+    }
+
+    function update() {
+      const ratioParts = ratioInput.value.split(":").map((part) => Number(part.trim()));
+      const riskUnits = ratioParts[0];
+      const rewardUnits = ratioParts[1];
+      const entry = readPrice(entryInput);
+      const riskPerShare = readRiskPerShare(riskPerShareInput, entry);
+      const shares = Number(sharesInput.value.trim().replace(/,/g, ""));
+      const isLong = sideInput.value === "long";
+      const rewardPerShare = riskPerShare * rewardUnits / riskUnits;
+      const stop = isLong ? entry - riskPerShare : entry + riskPerShare;
+      const target = isLong ? entry + rewardPerShare : entry - rewardPerShare;
+
+      if (ratioParts.length !== 2 || ![riskUnits, rewardUnits, entry, riskPerShare, shares].every(Number.isFinite)) {
+        statusOutput.textContent = "Enter a valid R:R (for example 1:3), entry price, risk per share, and shares.";
+        statusOutput.dataset.state = "error";
+      } else if (riskUnits <= 0 || rewardUnits <= 0) {
+        statusOutput.textContent = "Both sides of the R:R must be greater than zero.";
+        statusOutput.dataset.state = "error";
+      } else if (!Number.isSafeInteger(shares) || shares <= 0) {
+        statusOutput.textContent = "Shares must be a positive whole number.";
+        statusOutput.dataset.state = "error";
+      } else if (entry <= 0 || riskPerShare <= 0 || stop <= 0 || target <= 0 || !Number.isFinite(rewardPerShare)) {
+        statusOutput.textContent = "Entry, risk per share, stop, and target prices must be positive.";
+        statusOutput.dataset.state = "error";
+      } else {
+        const totalRisk = riskPerShare * shares;
+        const totalReward = rewardPerShare * shares;
+        stopOutput.textContent = numberFormat.format(stop);
+        targetOutput.textContent = numberFormat.format(target);
+        potentialRewardOutput.textContent = `${vndFormat.format(totalReward)} VND`;
+        rewardPerShareOutput.textContent = `${numberFormat.format(rewardPerShare)} VND / share`;
+        statusOutput.textContent = `At ${numberFormat.format(shares)} shares, maximum planned risk is ${vndFormat.format(totalRisk)} VND.`;
+        statusOutput.dataset.state = "ready";
+        return;
+      }
+
+      stopOutput.textContent = "--";
+      targetOutput.textContent = "--";
+      potentialRewardOutput.textContent = "--";
+      rewardPerShareOutput.textContent = "";
+    }
+
+    [sideInput, ratioInput, entryInput, riskPerShareInput, sharesInput].forEach((input) => {
+      input.addEventListener("input", update);
+      input.addEventListener("change", update);
+    });
+    update();
+  </script>
+</body>
+</html>
