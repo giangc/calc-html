@@ -111,6 +111,7 @@
       line-height: 1.5;
     }
     .status[data-state="error"] { color: var(--red); background: var(--red-pale); }
+    .calculator-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
     .history { margin-top: 30px; }
     .history h2 {
       margin: 0 0 12px;
@@ -134,6 +135,10 @@
     }
     .history-result:hover { text-decoration: underline; }
     .empty-history { color: var(--muted); }
+    @media (min-width: 1024px) {
+      .calculator-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); align-items: start; }
+      .history { margin-top: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+    }
     @media (max-width: 560px) {
       .calculator-workspace { gap: 10px; padding: 20px 16px; }
       .keypad { padding-top: 26px; }
@@ -144,7 +149,8 @@
 </head>
 <body>
   <div class="app-shell">
-    <nav class="side-nav" aria-label="Calculators">
+    <button class="nav-toggle" type="button" aria-label="Open calculators menu" aria-controls="calculator-navigation" aria-expanded="false"><span class="nav-toggle-lines" aria-hidden="true"></span></button>
+    <nav class="side-nav" id="calculator-navigation" aria-label="Calculators">
       <p class="nav-title">Calculators</p>
       <a href="risk-reward-calculator.html">Risk / reward</a>
       <a href="entries-calculator.html">Position sizing</a>
@@ -154,11 +160,13 @@
       <a href="cost-reduction-calculator.html">Cost reduction</a>
       <a href="basic-calculator.html" aria-current="page">Basic calculator</a>
     </nav>
+    <div class="nav-backdrop" aria-hidden="true"></div>
 
     <main>
       <p class="eyebrow">Utility</p>
       <h1>Basic calculator</h1>
 
+      <div class="calculator-layout">
       <section class="calculator" aria-label="Basic calculator">
         <div class="calculator-workspace">
           <div class="calculator-left">
@@ -199,6 +207,7 @@
           </tbody>
         </table>
       </section>
+      </div>
     </main>
   </div>
 
@@ -458,6 +467,28 @@
       valueInput.dispatchEvent(new Event("input", { bubbles: true }));
     });
     valueInput.addEventListener("input", updateExpressionInput);
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const operatorKeys = {
+        "+": "+",
+        "-": "-",
+        "/": "/",
+        "*": "*",
+        "x": "*",
+        "X": "*"
+      };
+      if (Object.prototype.hasOwnProperty.call(operatorKeys, event.key)) {
+        event.preventDefault();
+        chooseOperator(operatorKeys[event.key]);
+      } else if (event.key === "%") {
+        event.preventDefault();
+        applyPercent();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        evaluatePending();
+      }
+    });
     operatorButtons.forEach((button) => {
       button.addEventListener("click", () => chooseOperator(button.dataset.operator));
     });
@@ -465,5 +496,6 @@
     equalsButton.addEventListener("click", evaluatePending);
     firstOperandButton.addEventListener("click", editFirstOperand);
   </script>
+  <script src="nav-drawer.js"></script>
 </body>
 </html>

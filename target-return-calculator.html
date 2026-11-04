@@ -7,7 +7,7 @@
   <title>Target Return Calculator</title>
   <link rel="stylesheet" href="calculator-theme.css">
   <style>
-    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .field-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
     .results {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -37,7 +37,8 @@
 </head>
 <body>
   <div class="app-shell">
-    <nav class="side-nav" aria-label="Calculators">
+    <button class="nav-toggle" type="button" aria-label="Open calculators menu" aria-controls="calculator-navigation" aria-expanded="false"><span class="nav-toggle-lines" aria-hidden="true"></span></button>
+    <nav class="side-nav" id="calculator-navigation" aria-label="Calculators">
       <p class="nav-title">Calculators</p>
       <a href="risk-reward-calculator.html">Risk / reward</a>
       <a href="entries-calculator.html">Position sizing</a>
@@ -47,6 +48,7 @@
       <a href="cost-reduction-calculator.html">Cost reduction</a>
       <a href="basic-calculator.html">Basic calculator</a>
     </nav>
+    <div class="nav-backdrop" aria-hidden="true"></div>
 
     <main>
       <p class="eyebrow">Investment planning</p>
@@ -63,6 +65,10 @@
             <div>
               <label for="target" id="source-label">Target amount</label>
               <input id="target" name="target" type="text" inputmode="decimal" value="150,000,000.000" autocomplete="off">
+            </div>
+            <div>
+              <label for="multiplier">Multiplier amount</label>
+              <input id="multiplier" name="multiplier" type="text" inputmode="decimal" value="1" autocomplete="off">
             </div>
           </div>
         </div>
@@ -87,6 +93,7 @@
   <script>
     const depositInput = document.querySelector("#deposit");
     const targetInput = document.querySelector("#target");
+    const multiplierInput = document.querySelector("#multiplier");
     const sourceLabel = document.querySelector("#source-label");
     const returnOutput = document.querySelector("#return-rate");
     const resultLabel = document.querySelector("#result-label");
@@ -107,27 +114,30 @@
     function update() {
       const deposit = readNumber(depositInput);
       const sourceValue = readNumber(targetInput);
+      const multiplier = readNumber(multiplierInput);
       const target = returnEntryActive
         ? deposit * (1 + sourceValue / 100)
         : sourceValue;
+      const scaledDeposit = deposit * multiplier;
+      const scaledTarget = target * multiplier;
 
-      if (![deposit, target].every(Number.isFinite)) {
+      if (![deposit, target, multiplier].every(Number.isFinite)) {
         statusOutput.textContent = returnEntryActive
           ? "Enter a valid required total return."
           : "Enter valid numbers for deposit and target amount.";
         statusOutput.dataset.state = "error";
-      } else if (deposit <= 0 || target < 0) {
-        statusOutput.textContent = "Deposit must be positive; target amount cannot be negative (return cannot be below -100%).";
+      } else if (deposit <= 0 || multiplier <= 0 || target < 0) {
+        statusOutput.textContent = "Deposit and multiplier amount must be positive; target amount cannot be negative (return cannot be below -100%).";
         statusOutput.dataset.state = "error";
       } else {
-        const change = target - deposit;
-        const requiredReturn = change / deposit;
+        const change = scaledTarget - scaledDeposit;
+        const requiredReturn = change / scaledDeposit;
         returnOutput.textContent = returnEntryActive
-          ? `${targetInputFormat.format(target)} VND`
+          ? `${targetInputFormat.format(scaledTarget)} VND`
           : percentFormat.format(requiredReturn);
         changeOutput.textContent = `${numberFormat.format(change)} VND`;
         changePercentOutput.textContent = `${percentFormat.format(requiredReturn)} of deposit`;
-        statusOutput.textContent = `To reach ${targetInputFormat.format(target)} VND, the required total return is ${percentFormat.format(requiredReturn)}.`;
+        statusOutput.textContent = `To reach ${targetInputFormat.format(scaledTarget)} VND with multiplier ${targetInputFormat.format(multiplier)}, the required total return is ${percentFormat.format(requiredReturn)}.`;
         statusOutput.dataset.state = "ready";
         return;
       }
@@ -173,11 +183,12 @@
 
     returnOutput.addEventListener("click", toggleMode);
 
-    [depositInput, targetInput].forEach((input) => {
+    [depositInput, targetInput, multiplierInput].forEach((input) => {
       input.addEventListener("input", update);
       input.addEventListener("change", update);
     });
     update();
   </script>
+  <script src="nav-drawer.js"></script>
 </body>
 </html>

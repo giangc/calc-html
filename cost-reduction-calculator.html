@@ -27,7 +27,8 @@
 </head>
 <body>
   <div class="app-shell">
-    <nav class="side-nav" aria-label="Calculators">
+    <button class="nav-toggle" type="button" aria-label="Open calculators menu" aria-controls="calculator-navigation" aria-expanded="false"><span class="nav-toggle-lines" aria-hidden="true"></span></button>
+    <nav class="side-nav" id="calculator-navigation" aria-label="Calculators">
       <p class="nav-title">Calculators</p>
       <a href="risk-reward-calculator.html">Risk / reward</a>
       <a href="entries-calculator.html">Position sizing</a>
@@ -37,6 +38,7 @@
       <a href="cost-reduction-calculator.html" aria-current="page">Cost reduction</a>
       <a href="basic-calculator.html">Basic calculator</a>
     </nav>
+    <div class="nav-backdrop" aria-hidden="true"></div>
 
     <main>
       <p class="eyebrow">Investment planning</p>
@@ -175,5 +177,6 @@
 
     update();
   </script>
+  <script src="nav-drawer.js"></script>
 </body>
 </html>
