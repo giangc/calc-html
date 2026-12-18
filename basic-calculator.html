@@ -69,7 +69,7 @@
       outline-offset: 2px;
     }
     .keypad button[aria-pressed="true"] { border-color: var(--green); background: var(--green-pale); color: var(--green); }
-    .aux-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .aux-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .aux-keys button {
       min-height: 46px;
       border: 1px solid var(--line);
@@ -177,6 +177,7 @@
               <input id="value" name="value" type="text" inputmode="decimal" value="0" autocomplete="off" aria-label="Calculator value">
               </div>
               <div class="aux-keys" aria-label="Other operations">
+                <button type="button" id="sign" aria-label="Change sign">±</button>
                 <button type="button" id="percent" aria-label="Percent">%</button>
                 <button class="equals" type="button" id="equals" aria-label="Calculate">=</button>
               </div>
@@ -218,6 +219,7 @@
     const statusOutput = document.querySelector("#status");
     const historyBody = document.querySelector("#history-body");
     const operatorButtons = [...document.querySelectorAll("[data-operator]")];
+    const signButton = document.querySelector("#sign");
     const percentButton = document.querySelector("#percent");
     const equalsButton = document.querySelector("#equals");
     const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 10 });
@@ -229,16 +231,19 @@
     let percentLabel = "";
 
     function sanitizeInput(value) {
-      const cleaned = value.replace(/[^\d,.]/g, "");
-      const decimalPoint = cleaned.indexOf(".");
-      return decimalPoint === -1
-        ? cleaned
-        : cleaned.slice(0, decimalPoint + 1) + cleaned.slice(decimalPoint + 1).replace(/\./g, "");
+      const cleaned = value.replace(/[^\d,.-]/g, "");
+      const isNegative = cleaned.startsWith("-");
+      const unsigned = cleaned.replace(/-/g, "");
+      const decimalPoint = unsigned.indexOf(".");
+      const number = decimalPoint === -1
+        ? unsigned
+        : unsigned.slice(0, decimalPoint + 1) + unsigned.slice(decimalPoint + 1).replace(/\./g, "");
+      return `${isNegative ? "-" : ""}${number}`;
     }
 
     function readValue() {
       const raw = valueInput.value.trim();
-      if (!/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(raw)) return NaN;
+      if (!/^-?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(raw)) return NaN;
       return Number(raw.replace(/,/g, ""));
     }
 
@@ -260,6 +265,20 @@
         const active = button.dataset.operator === operator;
         button.setAttribute("aria-pressed", String(active));
       });
+    }
+
+    function toggleSign() {
+      if (awaitingOperand) {
+        valueInput.value = "-";
+      } else {
+        const current = sanitizeInput(valueInput.value);
+        valueInput.value = current.startsWith("-") ? current.slice(1) : `-${current}`;
+      }
+      justEvaluated = false;
+      percentLabel = "";
+      setStatus("Ready.");
+      valueInput.focus();
+      valueInput.setSelectionRange(valueInput.value.length, valueInput.value.length);
     }
 
     function renderFirstOperand() {
@@ -448,6 +467,11 @@
     }
 
     valueInput.addEventListener("keydown", (event) => {
+      if (event.key === "-" && (awaitingOperand || valueInput.selectionStart === 0 || (valueInput.value === "0" && accumulator === null && !pendingOperator))) {
+        event.preventDefault();
+        toggleSign();
+        return;
+      }
       if (justEvaluated && !pendingOperator && /^[\d.,]$/.test(event.key)) {
         valueInput.value = "";
         justEvaluated = false;
@@ -492,6 +516,7 @@
     operatorButtons.forEach((button) => {
       button.addEventListener("click", () => chooseOperator(button.dataset.operator));
     });
+    signButton.addEventListener("click", toggleSign);
     percentButton.addEventListener("click", applyPercent);
     equalsButton.addEventListener("click", evaluatePending);
     firstOperandButton.addEventListener("click", editFirstOperand);

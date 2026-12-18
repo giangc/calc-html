@@ -180,16 +180,17 @@
 
       const units = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"];
       const groups = [];
-      let remaining = roundedAmount;
+      let remaining = Math.abs(roundedAmount);
       while (remaining > 0) {
         groups.unshift(remaining % 1000);
         remaining = Math.floor(remaining / 1000);
       }
 
-      return groups.map((group, index) => {
+      const words = groups.map((group, index) => {
         const unit = units[groups.length - index - 1] || "";
         return group ? `${numberFormat.format(group)}${unit}` : "";
       }).filter(Boolean).join(" ") + " đồng";
+      return roundedAmount < 0 ? `âm ${words}` : words;
     }
 
     function update() {
@@ -201,8 +202,8 @@
       if (![deposit, apy, term].every(Number.isFinite)) {
         statusOutput.textContent = "Enter valid numbers for deposit, APY, and term.";
         statusOutput.dataset.state = "error";
-      } else if (deposit <= 0 || apy < 0 || term < 0) {
-        statusOutput.textContent = "Deposit must be positive; APY and term cannot be negative.";
+      } else if (deposit <= 0 || apy < -100 || term < 0) {
+        statusOutput.textContent = "Deposit must be positive; APY must be at least -100%; term cannot be negative.";
         statusOutput.dataset.state = "error";
       } else {
         const termInYears = termUnit === "months" ? term / 12 : term;
